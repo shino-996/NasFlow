@@ -4,7 +4,7 @@
 
 ## 工程入口
 
-单模块 `:app`，包名和应用 ID 均为 `dev.shino.nasflow`。Kotlin + Jetpack Compose + Material 3。没有服务端、跨平台子工程或 ShowcaseApp 依赖。
+NasFlow 是单模块 Android 应用（`:app`），包名和应用 ID 均为 `dev.shino.nasflow`。使用 Kotlin、Jetpack Compose 和 Material 3，通过 SMB 直连 NAS。
 
 | 配置 | 当前约定 | 修改位置 |
 | --- | --- | --- |

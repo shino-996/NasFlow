@@ -1,6 +1,6 @@
 # NasFlow 开发协作约定
 
-本仓库是独立 Android 应用。开始前读 [README.md](README.md) 了解当前功能，按任务查 [维护指南](docs/maintenance.md) 和 [回归清单](docs/testing.md)。`docs/original-requirements.md` 是已归档的旧方案，不是当前待办。
+本仓库是独立 Android 应用。开始前读 [README.md](README.md) 了解当前功能，按任务查 [维护指南](docs/maintenance.md) 和 [回归清单](docs/testing.md)。
 
 ## 分工
 
