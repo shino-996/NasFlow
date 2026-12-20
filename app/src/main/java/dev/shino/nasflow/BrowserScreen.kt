@@ -43,7 +43,8 @@ internal fun BrowserScreen(
     val folder = vm.folder
     val listing = vm.listing
     val failure = vm.error
-    var showFolders by remember(listing) { mutableStateOf(listing?.photos?.isEmpty() == true) }
+    val hasFolders = !listing?.folders.isNullOrEmpty()
+    var showFolders by remember(folder, hasFolders) { mutableStateOf(hasFolders) }
     val grid = key(listing?.order) { rememberLazyStaggeredGridState() }
     var playing by remember { mutableStateOf(false) }
     val safe = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
@@ -66,12 +67,14 @@ internal fun BrowserScreen(
                 if (listing != null && (listing.folders.isNotEmpty() || listing.photos.isNotEmpty())) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = !showFolders, onClick = { showFolders = false },
-                            enabled = listing.photos.isNotEmpty(), modifier = Modifier.weight(1f, fill = false),
-                            label = { Text("照片 ${listing.photos.size}", maxLines = 1, overflow = TextOverflow.Ellipsis) })
-                        FilterChip(selected = showFolders, onClick = { showFolders = true; playing = false },
-                            enabled = listing.folders.isNotEmpty(), modifier = Modifier.weight(1f, fill = false),
-                            label = { Text("子目录 ${listing.folders.size}", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(selected = !showFolders, onClick = { showFolders = false },
+                                enabled = listing.photos.isNotEmpty(), modifier = Modifier.weight(1f, fill = false),
+                                label = { Text("照片 ${listing.photos.size}", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                            FilterChip(selected = showFolders, onClick = { showFolders = true; playing = false },
+                                enabled = hasFolders, modifier = Modifier.weight(1f, fill = false),
+                                label = { Text("子目录 ${listing.folders.size}", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                        }
                         if (!showFolders) {
                             SortPicker(vm.order) { playing = false; vm.changeOrder(it) }
                             ColumnPicker(vm.columns, vm::changeColumns)
@@ -92,14 +95,7 @@ internal fun BrowserScreen(
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = 6.dp), contentPadding = padding,
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(listing.folders, key = { it }) { name ->
-                        Surface(onClick = { vm.navigate(folder.child(name)) }, shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer) {
-                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Folder, null, tint = MaterialTheme.colorScheme.primary)
-                                Text(name, Modifier.weight(1f).padding(horizontal = 14.dp))
-                                Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
+                        FolderRow(name, shared = false) { vm.navigate(folder.child(name)) }
                     }
                 }
             }

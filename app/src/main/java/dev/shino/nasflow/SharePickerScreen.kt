@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
@@ -55,14 +56,7 @@ internal fun SharePickerScreen(vm: NasViewModel, server: Server) {
                     }
                 }
                 items(shares.orEmpty().ifEmpty { known }, key = { it }) { name ->
-                    Surface(onClick = { vm.chooseShare(name) }, shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer) {
-                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.FolderShared, null, tint = MaterialTheme.colorScheme.primary)
-                            Text(name, Modifier.weight(1f).padding(horizontal = 14.dp))
-                            Icon(Icons.Default.ChevronRight, null)
-                        }
-                    }
+                    FolderRow(name, shared = true) { vm.chooseShare(name) }
                 }
             }
         }
@@ -78,5 +72,17 @@ internal fun SharePickerScreen(vm: NasViewModel, server: Server) {
                 vm.chooseShare(name.trim())
             }) { Text("打开") }
         })
+    }
+}
+
+@Composable
+internal fun FolderRow(name: String, shared: Boolean, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (shared) Icons.Default.FolderShared else Icons.Default.Folder, null,
+                tint = MaterialTheme.colorScheme.primary)
+            Text(name, Modifier.weight(1f).padding(horizontal = 14.dp))
+            Icon(Icons.Default.ChevronRight, null)
+        }
     }
 }
