@@ -1,9 +1,11 @@
 package dev.shino.nasflow
 
 import com.hierynomus.msdtyp.AccessMask
+import com.hierynomus.mserref.NtStatus
 import com.hierynomus.msfscc.FileAttributes
 import com.hierynomus.mssmb2.SMB2CreateDisposition
 import com.hierynomus.mssmb2.SMB2CreateOptions
+import com.hierynomus.mssmb2.SMB2MessageCommandCode
 import com.hierynomus.mssmb2.SMB2ShareAccess
 import com.hierynomus.mssmb2.SMBApiException
 import com.hierynomus.smbj.SMBClient
@@ -128,10 +130,22 @@ internal class SmbBrowser(val server: Server) {
     }
 }
 
+private fun Exception.smbFailure() = generateSequence<Throwable>(this) { it.cause }
+    .filterIsInstance<SMBApiException>().firstOrNull()
+
+internal fun Exception.isUnavailableFolder(): Boolean {
+    val failure = smbFailure() ?: return false
+    if (failure.failedCommand != SMB2MessageCommandCode.SMB2_CREATE &&
+        failure.failedCommand != SMB2MessageCommandCode.SMB2_QUERY_DIRECTORY) return false
+    return when (failure.status) {
+        NtStatus.STATUS_ACCESS_DENIED, NtStatus.STATUS_OBJECT_PATH_NOT_FOUND, NtStatus.STATUS_OBJECT_NAME_NOT_FOUND,
+        NtStatus.STATUS_NO_SUCH_FILE, NtStatus.STATUS_NOT_A_DIRECTORY -> true
+        else -> false
+    }
+}
+
 internal fun connectionError(error: Exception): String {
-    val status = generateSequence<Throwable>(error) { it.cause }
-        .filterIsInstance<SMBApiException>().firstOrNull()?.status?.name
-    return when (status) {
+    return when (val status = error.smbFailure()?.status?.name) {
         "STATUS_LOGON_FAILURE", "STATUS_WRONG_PASSWORD", "STATUS_NO_SUCH_USER" -> "登录失败，请检查账号、密码和域名。"
         "STATUS_ACCESS_DENIED" -> "没有读取权限，请检查 NAS 的共享权限。"
         "STATUS_BAD_NETWORK_NAME" -> "找不到共享，请检查共享名。"

@@ -27,11 +27,7 @@ internal class NasViewModel(app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf<String?>(null)
     var browser by mutableStateOf<SmbBrowser?>(null)
         private set
-    var folder by mutableStateOf(Folder())
-        private set
-    var listing by mutableStateOf<Listing?>(null)
-        private set
-    var error by mutableStateOf<String?>(null)
+    var folderStack by mutableStateOf(FolderStack())
         private set
     var order by mutableStateOf(PhotoOrder())
         private set
@@ -95,16 +91,9 @@ internal class NasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun changeOrder(next: PhotoOrder) {
-        val current = listing ?: return
-        if (order == next) return
+        if (folderStack.current.listing == null || order == next) return
         order = next
-        // Share one ordered list with the full-screen pager. No new SMB listing is needed.
-        loading?.cancel()
-        loading = viewModelScope.launch {
-            val photos = withContext(Dispatchers.Default) { current.photos.sortedWith(next.comparator()) }
-            ensureActive()
-            listing = current.copy(photos = photos, order = next)
-        }
+        sortCurrentPage()
         viewModelScope.launch {
             try {
                 store.saveOrder(next)
@@ -113,6 +102,20 @@ internal class NasViewModel(app: Application) : AndroidViewModel(app) {
             } catch (_: Exception) {
                 message = "排序已更改，但无法保存到本机。"
             }
+        }
+    }
+
+    // A child can change the global order while the parent listing is cached.
+    private fun sortCurrentPage() {
+        loading?.cancel()
+        val page = folderStack.current
+        val current = page.listing ?: return
+        val next = order
+        if (current.order == next) return
+        loading = viewModelScope.launch {
+            val photos = withContext(Dispatchers.Default) { current.photos.sortedWith(next.comparator()) }
+            ensureActive()
+            page.loaded(current.copy(photos = photos, order = next))
         }
     }
 
@@ -168,31 +171,45 @@ internal class NasViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refresh() {
         val server = browser?.server ?: return
-        openDisk(server, folder)
+        openDisk(server, folderStack)
     }
 
-    private fun openDisk(server: Server, target: Folder = Folder()) {
-        closeDisk()
+    private fun openDisk(server: Server, stack: FolderStack = FolderStack()) {
+        disconnect()
+        folderStack = stack
         browser = SmbBrowser(server)
-        navigate(target)
+        loadCurrentPage()
     }
 
-    fun navigate(target: Folder) {
+    fun openFolder(name: String) {
+        if (folderStack.enter(name)) loadCurrentPage()
+    }
+
+    fun openAllPhotos() {
+        if (folderStack.enterAllPhotos()) loadCurrentPage()
+    }
+
+    private fun loadCurrentPage() {
         val active = browser ?: return
+        val page = folderStack.current
         loading?.cancel()
-        folder = target
-        listing = null
-        error = null
+        page.startLoading()
         loading = viewModelScope.launch {
             try {
-                val result = active.list(target, order)
+                val result = if (page.recursive) {
+                    scanPhotos(page.folder, order, onProgress = { progress ->
+                        withContext(Dispatchers.Main.immediate) { page.progress = progress }
+                    }, read = active::list)
+                } else {
+                    active.list(page.folder, order)
+                }
                 ensureActive()
-                listing = result
+                page.loaded(result)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 ensureActive()
-                error = connectionError(e)
+                page.failed(connectionError(e))
             }
         }
     }
@@ -200,7 +217,7 @@ internal class NasViewModel(app: Application) : AndroidViewModel(app) {
     fun up() {
         when {
             browser == null -> leave()
-            !folder.isRoot -> navigate(folder.parent())
+            folderStack.pop() -> sortCurrentPage()
             sharePicker != null -> closeDisk()
             else -> leave()
         }
@@ -215,14 +232,17 @@ internal class NasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun closeDisk() {
+        disconnect()
+        folderStack = FolderStack()
+    }
+
+    private fun disconnect() {
         loading?.cancel()
         browser?.let { old ->
             // SMB logoff is blocking and must also run when the ViewModel is being cleared.
             CoroutineScope(Dispatchers.IO).launch { old.close() }
         }
         browser = null
-        listing = null
-        error = null
     }
 
     override fun onCleared() { leave() }

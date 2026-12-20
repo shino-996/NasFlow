@@ -32,25 +32,20 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import kotlin.math.abs
 
 @Composable
-internal fun ImmersiveSystemBars() {
+internal fun HideStatusBar() {
     val view = LocalView.current
     val window = checkNotNull(LocalActivity.current).window
     DisposableEffect(window) {
         val controller = WindowCompat.getInsetsController(window, view)
-        val previous = controller.systemBarsBehavior
-        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller.hide(WindowInsetsCompat.Type.systemBars())
-        onDispose {
-            controller.show(WindowInsetsCompat.Type.systemBars())
-            controller.systemBarsBehavior = previous
-        }
+        controller.show(WindowInsetsCompat.Type.navigationBars())
+        controller.hide(WindowInsetsCompat.Type.statusBars())
+        onDispose { controller.show(WindowInsetsCompat.Type.statusBars()) }
     }
 }
 
@@ -64,6 +59,7 @@ internal fun PhotoViewer(images: ImageLoader, browser: SmbBrowser, photos: List<
         }
         if (controls) {
             Row(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = .54f)).displayCutoutPadding()
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
                 .padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = close) { Icon(Icons.Default.Close, "返回瀑布流", tint = Color.White) }
                 Text(photos[pager.currentPage].name, modifier = Modifier.weight(1f), maxLines = 1,
